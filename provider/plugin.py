@@ -9,8 +9,8 @@ resolves the addressed player, and dispatches the parsed intent to
 
 Unlike the Smart Home device-bridge in ma-provider-yandex-smarthome, this
 provider does not register MA players as Yandex IoT devices — it operates
-entirely through the Dialogs custom-skill protocol, which gives it access
-to richer commands (search-and-play, transfer queue, shuffle/repeat,
+entirely through the Dialogs custom-skill protocol, which gives it access to
+richer commands (search-and-play, transfer queue, shuffle/repeat,
 seek, now-playing) at the cost of requiring the user to invoke the skill
 explicitly (*«Алиса, попроси Music Assistant …»*).
 
@@ -31,7 +31,7 @@ from ya_passport_auth.ma import list_yandex_music_instances
 
 from music_assistant.helpers.plugin_engines import (
     create_ai_engine_config_entries,
-    select_ai_engine,
+    resolve_ai_engine,
 )
 from music_assistant.models.plugin import PluginProvider
 
@@ -103,8 +103,8 @@ class YandexAlicePlugin(PluginProvider):
         if self.config.get_value(CONF_AI_FALLBACK):
             # An engine whose plugin is not loaded yet resolves to None here but
             # stays configured; the webhook resolves it again on every question.
-            engine = await select_ai_engine(self, CONF_AI_ENGINE)
             configured = str(self.config.get_value(CONF_AI_ENGINE) or "")
+            engine = await resolve_ai_engine(self.mass, configured)
             self._ai_engine_uid = engine.uid if engine is not None else configured or None
 
     async def loaded_in_mass(self) -> None:
