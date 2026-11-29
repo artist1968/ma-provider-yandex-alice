@@ -33,11 +33,8 @@ _LOGGER = logging.getLogger(__name__)
 _SEARCH_LIMIT_DEFAULT = 5
 
 
-def _has_cyrillic(text: str) -> bool:
-    """Return True if `text` contains at least one Cyrillic letter."""
-    return any("а" <= c.lower() <= "я" or c.lower() == "ё" for c in text)
-
-
+def _has_feature(player: Any, feature_name: str) -> bool:
+    """Mirror provider.device._has_feature so we don't import device.py from here."""
     features = getattr(player, "supported_features", None)
     if not features:
         return False
@@ -52,7 +49,6 @@ def _first(items: Any) -> Any:
         return next(iter(items))
     except (StopIteration, TypeError):
         return None
-
 
 
 # ---------------------------------------------------------------------------
