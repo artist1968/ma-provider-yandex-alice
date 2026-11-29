@@ -38,20 +38,21 @@ def _has_cyrillic(text: str) -> bool:
     return any("а" <= c.lower() <= "я" or c.lower() == "ё" for c in text)
 
 
-def _has_feature(player: Any, feature_name: str) -> bool:
-    """Mirror provider.device._has_feature so we don't import device.py from here."""
     features = getattr(player, "supported_features", None)
     if not features:
         return False
     return any(
         str(f) == feature_name or getattr(f, "value", None) == feature_name for f in features
     )
+
+
 def _first(items: Any) -> Any:
     """Return the first item of a Sequence, or None if empty/not-a-sequence."""
     try:
         return next(iter(items))
     except (StopIteration, TypeError):
         return None
+
 
 
 # ---------------------------------------------------------------------------
