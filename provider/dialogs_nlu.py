@@ -24,7 +24,16 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-CommandKind = Literal["track", "artist", "album", "playlist", "my_wave", "genre", "search"]
+CommandKind = Literal[
+    "track",
+    "artist",
+    "album",
+    "playlist",
+    "my_wave",
+    "genre",
+    "radio_station",
+    "search",
+]
 
 
 EnqueueOption = Literal["replace", "next", "add"]
@@ -113,7 +122,7 @@ _KIND_RULES: tuple[tuple[re.Pattern[str], CommandKind, bool], ...] = (
         False,
     ),
     # explicit radio
-    (re.compile(r"^радио\s+(.+)$", re.IGNORECASE), "genre", True),
+    (re.compile(r"^радио\s+(.+)$", re.IGNORECASE), "radio_station", False),
     # genre marker
     (re.compile(r"^жанр\s+(.+)$", re.IGNORECASE), "genre", True),
 )
