@@ -1549,13 +1549,12 @@ class DialogsWebhookHandler:
             user_state_update = {"preferred_player_id": player.player_id}
 
         spoken_query = parsed.query or "музыку"
-        player_label = player.name or player.player_id
         if parsed.enqueue_option == "add":
-            text = f"Добавил {spoken_query} в очередь на {player_label}."
+            text = f"Добавил {spoken_query} в очередь."
         elif parsed.enqueue_option == "next":
-            text = f"Поставил {spoken_query} следующим на {player_label}."
+            text = f"Поставил {spoken_query} следующим."
         else:
-            text = f"Включаю {spoken_query} на {player_label}."
+            text = f"Включаю {spoken_query}."
         return self._yandex_response(
             incoming_session=session,
             text=text,
