@@ -83,6 +83,7 @@ async def resolve_query(mass: MusicAssistant, parsed: ParsedCommand) -> MediaIte
         "artist": [MediaType.ARTIST],
         "album": [MediaType.ALBUM],
         "playlist": [MediaType.PLAYLIST],
+        "radio_station": [MediaType.RADIO],
         "search": [MediaType.PLAYLIST, MediaType.ALBUM, MediaType.ARTIST, MediaType.TRACK],
     }
     media_types = media_types_by_kind.get(parsed.kind, [MediaType.TRACK])
@@ -129,7 +130,8 @@ async def resolve_query(mass: MusicAssistant, parsed: ParsedCommand) -> MediaIte
 
 def _pick_from_results(results: object, kind: str) -> MediaItemType | None:
     """Pick best MediaItem from SearchResults given the parsed kind."""
-    # SearchResults has .artists, .albums, .tracks, .playlists, plus .library_*.
+    # SearchResults has .artists, .albums, .tracks, .playlists, .radio,
+    # plus .library_*.
     # For "search" (no explicit marker), users almost always say a band /
     # song / album name without qualifier ("включи Iron Maiden",
     # "включи Yesterday"). Best UX is to resolve to the ARTIST first
@@ -147,6 +149,8 @@ def _pick_from_results(results: object, kind: str) -> MediaItemType | None:
         order = ["albums"]
     elif kind == "playlist":
         order = ["playlists"]
+    elif kind == "radio_station":
+        order = ["radio"]
     else:
         order = ["tracks"]
 
