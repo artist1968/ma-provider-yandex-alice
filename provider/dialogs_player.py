@@ -55,6 +55,7 @@ def _first(items: Any) -> Any:
 # ---------------------------------------------------------------------------
 # Content resolver
 # ---------------------------------------------------------------------------
+
 async def _resolve_folder(
     mass: MusicAssistant,
     folder_name: str,
@@ -90,7 +91,9 @@ async def _resolve_folder(
         if not instance_id:
             continue
 
-        pending = [f"{instance_id}://"]
+        provider_prefix = f"{instance_id}://"
+
+        pending = [provider_prefix]
         visited: set[str] = set()
 
         while pending:
@@ -115,8 +118,6 @@ async def _resolve_folder(
                     "Unable to browse local music folder: %s",
                     path,
                 )
-                # Do not risk selecting a folder without checking
-                # the complete directory tree.
                 return None
 
             for item in items:
@@ -131,7 +132,23 @@ async def _resolve_folder(
                     getattr(item, "is_playable", False)
                     and item.name.strip().casefold() == target_name
                 ):
-                    matches.add(item_path)
+                    if not item_path.startswith(provider_prefix):
+                        _LOGGER.warning(
+                            "Unexpected folder path: %s",
+                            item_path,
+                        )
+                        return None
+
+                    relative_path = item_path[len(provider_prefix):].lstrip("/")
+
+                    if relative_path.startswith("folder/"):
+                        folder_uri = item_path
+                    else:
+                        folder_uri = (
+                            f"{provider_prefix}folder/{relative_path}"
+                        )
+
+                    matches.add(folder_uri)
 
                     if len(matches) > 1:
                         _LOGGER.warning(
@@ -146,6 +163,7 @@ async def _resolve_folder(
         return None
 
     return next(iter(matches))
+
 
 async def resolve_query(mass: MusicAssistant, parsed: ParsedCommand) -> MediaItemType | str | None:
     """
