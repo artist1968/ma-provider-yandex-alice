@@ -32,6 +32,7 @@ CommandKind = Literal[
     "my_wave",
     "genre",
     "radio_station",
+    "folder",
     "search",
 ]
 
@@ -105,6 +106,8 @@ _KIND_RULES: tuple[tuple[re.Pattern[str], CommandKind, bool], ...] = (
     # my_wave / personal radio wave — no query, the verb is everything
     (re.compile(r"^(?:мою|свою|нашу)\s+волну\b", re.IGNORECASE), "my_wave", True),
     (re.compile(r"^мо[её]\s+радио\b", re.IGNORECASE), "my_wave", True),
+    # local folder
+    (re.compile(r"^(?:папку|папка)\s+(.+)$", re.IGNORECASE), "folder", False),
     # playlist
     (re.compile(r"^(?:плейлист|подборку|подборка)\s+(.+)$", re.IGNORECASE), "playlist", False),
     # album
