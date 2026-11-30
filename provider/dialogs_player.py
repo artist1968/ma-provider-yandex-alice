@@ -17,6 +17,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from music_assistant_models.enums import MediaType, QueueOption
+from music_assistant_models.media_items import BrowseFolder
 
 from .dialogs_nlu import _normalize_player_token
 
@@ -54,7 +55,97 @@ def _first(items: Any) -> Any:
 # ---------------------------------------------------------------------------
 # Content resolver
 # ---------------------------------------------------------------------------
+async def _resolve_folder(
+    mass: MusicAssistant,
+    folder_name: str,
+) -> str | None:
+    """
+    Find a unique playable folder in local Music filesystem providers.
 
+    Searches recursively through local and SMB music sources.
+    Returns the folder URI only when exactly one matching folder exists.
+    """
+    target_name = folder_name.strip().casefold()
+    if not target_name:
+        return None
+
+    matches: set[str] = set()
+    scanned_directories = 0
+    max_directories = 5000
+
+    for provider in mass.providers:
+        if not getattr(provider, "available", False):
+            continue
+
+        if getattr(provider, "domain", "") not in {
+            "filesystem_local",
+            "filesystem_smb",
+        }:
+            continue
+
+        if getattr(provider, "media_content_type", "") != "music":
+            continue
+
+        instance_id = getattr(provider, "instance_id", None)
+        if not instance_id:
+            continue
+
+        pending = [f"{instance_id}://"]
+        visited: set[str] = set()
+
+        while pending:
+            path = pending.pop()
+
+            if path in visited:
+                continue
+
+            visited.add(path)
+            scanned_directories += 1
+
+            if scanned_directories > max_directories:
+                _LOGGER.warning(
+                    "Folder search stopped: directory limit reached"
+                )
+                return None
+
+            try:
+                items = await provider.browse(path)
+            except Exception:
+                _LOGGER.exception(
+                    "Unable to browse local music folder: %s",
+                    path,
+                )
+                # Do not risk selecting a folder without checking
+                # the complete directory tree.
+                return None
+
+            for item in items:
+                if not isinstance(item, BrowseFolder):
+                    continue
+
+                item_path = getattr(item, "path", None)
+                if not item_path:
+                    continue
+
+                if (
+                    getattr(item, "is_playable", False)
+                    and item.name.strip().casefold() == target_name
+                ):
+                    matches.add(item_path)
+
+                    if len(matches) > 1:
+                        _LOGGER.warning(
+                            "Folder name is ambiguous: %s",
+                            folder_name,
+                        )
+                        return None
+
+                pending.append(item_path)
+
+    if len(matches) != 1:
+        return None
+
+    return next(iter(matches))
 
 async def resolve_query(mass: MusicAssistant, parsed: ParsedCommand) -> MediaItemType | str | None:
     """
