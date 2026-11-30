@@ -159,6 +159,8 @@ async def resolve_query(mass: MusicAssistant, parsed: ParsedCommand) -> MediaIte
         return await _resolve_my_wave(mass)
     if parsed.kind == "genre":
         return await _resolve_genre(mass, parsed.query)
+    if parsed.kind == "folder":
+        return await _resolve_folder(mass, parsed.query)
 
     if not parsed.query:
         return None
