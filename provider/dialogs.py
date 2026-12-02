@@ -46,15 +46,17 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import json
 import logging
 import re
 import secrets
 import time
 from collections import OrderedDict
 from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from aiohttp import web
+from aiohttp import ClientError, ClientSession, ClientTimeout, web
 from music_assistant_models.enums import PlaybackState
 
 from music_assistant.helpers.plugin_engines import resolve_ai_engine
@@ -690,6 +692,83 @@ class DialogsWebhookHandler:
                 tts=_tts_for(text),
                 end_session=True,
                 session_state=_without_pending(session_state_in),
+            )
+
+                # MA_YAMAHA_VOLUME_WEBHOOK_DISPATCH
+        # Управление физической громкостью Yamaha через Home Assistant.
+
+        _yamaha_text = " ".join(
+            part for part in (command, original_utterance) if part
+        ).casefold()
+
+        _yamaha_has_receiver = re.search(
+            r"\bресивер\w*\b",
+            _yamaha_text,
+        ) is not None
+
+        _yamaha_up = re.search(
+            r"\b(?:погромч\w*|громч\w*|прибав\w*|увелич\w*)\b",
+            _yamaha_text,
+        )
+
+        _yamaha_down = re.search(
+            r"\b(?:потиш\w*|тиш\w*|убав\w*|уменьш\w*)\b",
+            _yamaha_text,
+        )
+
+        # Если направление неоднозначно, не перехватываем команду.
+        if _yamaha_has_receiver and bool(_yamaha_up) != bool(_yamaha_down):
+            _yamaha_direction = "volume_up" if _yamaha_up else "volume_down"
+
+            try:
+                _yamaha_config_path = Path("/data/yamaha_volume_webhooks.json")
+                _yamaha_config = json.loads(
+                    _yamaha_config_path.read_text(encoding="utf-8")
+                )
+
+                if not isinstance(_yamaha_config, dict):
+                    raise ValueError("Invalid Yamaha webhook configuration")
+
+                _yamaha_webhook_id = _yamaha_config.get(_yamaha_direction)
+
+                if (
+                    not isinstance(_yamaha_webhook_id, str)
+                    or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", _yamaha_webhook_id)
+                ):
+                    raise ValueError("Invalid Yamaha webhook ID")
+
+                _yamaha_url = (
+                    "http://192.168.1.230:8123/api/webhook/"
+                    + _yamaha_webhook_id
+                )
+
+                async with ClientSession(
+                    timeout=ClientTimeout(total=10)
+                ) as _yamaha_client:
+                    async with _yamaha_client.post(_yamaha_url) as _yamaha_response:
+                        _yamaha_response.raise_for_status()
+
+            except (OSError, ValueError, ClientError, asyncio.TimeoutError) as err:
+                self._logger.warning(
+                    "Yamaha volume command failed: %s",
+                    err,
+                )
+                text = "Не удалось изменить громкость ресивера."
+
+            else:
+                text = (
+                    "Прибавляю громкость ресивера."
+                    if _yamaha_direction == "volume_up"
+                    else "Убавляю громкость ресивера."
+                )
+
+            return self._yandex_response(
+                incoming_session=session,
+                text=text,
+                tts=_tts_for(text),
+                end_session=not self._voice_continuation,
+                session_state=_without_pending(session_state_in),
+                application_state=_without_pending(app_state_in),
             )
 
         # P0.6 — try control commands (pause/next/volume/...) FIRST, on
