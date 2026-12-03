@@ -55,6 +55,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote, urlsplit
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, web
 from music_assistant_models.enums import PlaybackState
@@ -1662,10 +1663,73 @@ class DialogsWebhookHandler:
                 radio_mode=radio_mode,
                 enqueue_option=enqueue_option,
             )
+            # Queue additions must not navigate away from the item currently
+            # being viewed on the tablet. Navigate only for a new/replaced item.
+            if enqueue_option not in ("add", "next"):
+                await self._notify_tablet_navigation(media)
         except asyncio.CancelledError:
             raise
         except Exception:
             self._logger.exception("Background playback failed for player %s", player_id)
+
+    async def _notify_tablet_navigation(self, media: Any) -> None:
+        """Ask Home Assistant to open the Music Assistant page for the played item."""
+        try:
+            uri = getattr(media, "uri", None)
+            if not isinstance(uri, str) or "://" not in uri:
+                self._logger.debug("Tablet navigation skipped: media has no URI")
+                return
+
+            parsed_uri = urlsplit(uri)
+            provider = parsed_uri.scheme
+            uri_parts = [part for part in parsed_uri.path.split("/") if part]
+            if len(uri_parts) < 2:
+                self._logger.debug("Tablet navigation skipped: unsupported media URI %s", uri)
+                return
+
+            media_kind = uri_parts[0].lower()
+            route_by_kind = {
+                "artist": "artists",
+                "album": "albums",
+                "track": "tracks",
+                "playlist": "playlists",
+                "radio": "radios",
+            }
+            route = route_by_kind.get(media_kind)
+            if route is None:
+                self._logger.debug(
+                    "Tablet navigation skipped: unsupported media type %s", media_kind
+                )
+                return
+
+            item_id = "/".join(uri_parts[1:])
+            page_url = (
+                "http://homeassistant.local:8123/d5369777_music_assistant_dev/"
+                f"#/{route}/{quote(provider, safe='')}/{quote(item_id, safe='')}"
+            )
+
+            config_path = Path("/data/yamaha_volume_webhooks.json")
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            webhook_id = config.get("tablet_navigation")
+            if not isinstance(webhook_id, str) or not re.fullmatch(
+                r"[A-Za-z0-9_-]{32,128}", webhook_id
+            ):
+                self._logger.debug("Tablet navigation webhook is not configured")
+                return
+
+            async with ClientSession(timeout=ClientTimeout(total=10)) as session:
+                async with session.post(
+                    f"http://192.168.1.230:8123/api/webhook/{webhook_id}",
+                    json={"url": page_url},
+                ) as response:
+                    if response.status >= 400:
+                        self._logger.warning(
+                            "Tablet navigation webhook returned HTTP %s", response.status
+                        )
+        except asyncio.CancelledError:
+            raise
+        except (OSError, ValueError, ClientError, asyncio.TimeoutError):
+            self._logger.warning("Tablet navigation notification failed", exc_info=True)
 
     async def _transfer_queue_logged(
         self,
