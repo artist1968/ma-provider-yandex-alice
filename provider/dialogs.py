@@ -1710,8 +1710,8 @@ class DialogsWebhookHandler:
 
             item_id = "/".join(uri_parts[1:])
             page_url = (
-                "http://homeassistant.local:8123/d5369777_music_assistant_dev/"
-                f"#/{route}/{quote(provider, safe='')}/{quote(item_id, safe='')}"
+                "http://192.168.1.230:8123/d5369777_music_assistant_dev/"
+                f"{route}/{quote(provider, safe='')}/{quote(item_id, safe='')}"
             )
             self._logger.info("Tablet navigation: generated page URL %s", page_url)
 
