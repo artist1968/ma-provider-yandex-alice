@@ -1682,7 +1682,12 @@ class DialogsWebhookHandler:
 
             parsed_uri = urlsplit(uri)
             provider = parsed_uri.scheme
-            uri_parts = [part for part in parsed_uri.path.split("/") if part]
+            # For provider://type/item_id, urlsplit places "type" in
+            # netloc rather than path. Include both to preserve the media type.
+            uri_parts = []
+            if parsed_uri.netloc:
+                uri_parts.append(parsed_uri.netloc)
+            uri_parts.extend(part for part in parsed_uri.path.split("/") if part)
             if len(uri_parts) < 2:
                 self._logger.debug("Tablet navigation skipped: unsupported media URI %s", uri)
                 return
