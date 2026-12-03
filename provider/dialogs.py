@@ -1676,6 +1676,7 @@ class DialogsWebhookHandler:
         """Ask Home Assistant to open the Music Assistant page for the played item."""
         try:
             uri = getattr(media, "uri", None)
+            self._logger.info("Tablet navigation: received media URI %r", uri)
             if not isinstance(uri, str) or "://" not in uri:
                 self._logger.debug("Tablet navigation skipped: media has no URI")
                 return
@@ -1712,6 +1713,7 @@ class DialogsWebhookHandler:
                 "http://homeassistant.local:8123/d5369777_music_assistant_dev/"
                 f"#/{route}/{quote(provider, safe='')}/{quote(item_id, safe='')}"
             )
+            self._logger.info("Tablet navigation: generated page URL %s", page_url)
 
             config_path = Path("/data/yamaha_volume_webhooks.json")
             config = json.loads(config_path.read_text(encoding="utf-8"))
@@ -1727,6 +1729,10 @@ class DialogsWebhookHandler:
                     f"http://192.168.1.230:8123/api/webhook/{webhook_id}",
                     json={"url": page_url},
                 ) as response:
+                    self._logger.info(
+                        "Tablet navigation: Home Assistant webhook returned HTTP %s",
+                        response.status,
+                    )
                     if response.status >= 400:
                         self._logger.warning(
                             "Tablet navigation webhook returned HTTP %s", response.status
