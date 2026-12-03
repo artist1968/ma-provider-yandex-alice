@@ -1675,13 +1675,17 @@ class DialogsWebhookHandler:
     async def _notify_tablet_navigation(self, media: Any) -> None:
         """Ask Home Assistant to open the Music Assistant page for the played item."""
         try:
-            uri = getattr(media, "uri", None)
+            # Folder resolution returns a URI string, while normal MA media
+            # items expose their URI through the .uri attribute.
+            uri = media if isinstance(media, str) else getattr(media, "uri", None)
             self._logger.info("Tablet navigation: received media URI %r", uri)
             if not isinstance(uri, str) or "://" not in uri:
                 self._logger.debug("Tablet navigation skipped: media has no URI")
                 return
 
             parsed_uri = urlsplit(uri)
+            # Keep the complete provider instance ID (for example
+            # yandex_music--qQyzEnVP), not only the provider domain.
             provider = parsed_uri.scheme
             # For provider://type/item_id, urlsplit places "type" in
             # netloc rather than path. Include both to preserve the media type.
@@ -1694,25 +1698,36 @@ class DialogsWebhookHandler:
                 return
 
             media_kind = uri_parts[0].lower()
-            route_by_kind = {
-                "artist": "artists",
-                "album": "albums",
-                "track": "tracks",
-                "playlist": "playlists",
-                "radio": "radios",
-            }
-            route = route_by_kind.get(media_kind)
-            if route is None:
-                self._logger.debug(
-                    "Tablet navigation skipped: unsupported media type %s", media_kind
-                )
-                return
+            base_url = "http://192.168.1.230:8123/d5369777_music_assistant_dev/"
 
-            item_id = "/".join(uri_parts[1:])
-            page_url = (
-                "http://192.168.1.230:8123/d5369777_music_assistant_dev/"
-                f"{route}/{quote(provider, safe='')}/{quote(item_id, safe='')}"
-            )
+            if media_kind == "folder":
+                # MA play URIs include the "folder/" prefix, but the Browse
+                # view expects the provider browse path without that prefix.
+                browse_path = f"{provider}://{'/'.join(uri_parts[1:])}"
+                page_url = (
+                    f"{base_url}browse?path="
+                    f"{quote(browse_path, safe=':/').replace('%20', '+')}"
+                )
+            else:
+                route_by_kind = {
+                    "artist": "artists",
+                    "album": "albums",
+                    "track": "tracks",
+                    "playlist": "playlists",
+                    "radio": "radios",
+                }
+                route = route_by_kind.get(media_kind)
+                if route is None:
+                    self._logger.debug(
+                        "Tablet navigation skipped: unsupported media type %s", media_kind
+                    )
+                    return
+
+                item_id = "/".join(uri_parts[1:])
+                page_url = (
+                    f"{base_url}{route}/{quote(provider, safe='')}/"
+                    f"{quote(item_id, safe='')}"
+                )
             self._logger.info("Tablet navigation: generated page URL %s", page_url)
 
             config_path = Path("/data/yamaha_volume_webhooks.json")
