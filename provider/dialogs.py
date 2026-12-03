@@ -1683,16 +1683,13 @@ class DialogsWebhookHandler:
                 self._logger.debug("Tablet navigation skipped: media has no URI")
                 return
 
-            parsed_uri = urlsplit(uri)
-            # Keep the complete provider instance ID (for example
-            # yandex_music--qQyzEnVP), not only the provider domain.
-            provider = parsed_uri.scheme
-            # For provider://type/item_id, urlsplit places "type" in
-            # netloc rather than path. Include both to preserve the media type.
-            uri_parts = []
-            if parsed_uri.netloc:
-                uri_parts.append(parsed_uri.netloc)
-            uri_parts.extend(part for part in parsed_uri.path.split("/") if part)
+            # Provider instance IDs may contain underscores (for example
+            # yandex_music--qQyzEnVP and filesystem_local--YbpXBDeG).
+            # Underscores are not valid in an RFC URL scheme, so urlsplit()
+            # treats these MA URIs as paths and loses the provider/type split.
+            # Split on MA's explicit "://" separator instead.
+            provider, uri_path = uri.split("://", 1)
+            uri_parts = [part for part in uri_path.split("/") if part]
             if len(uri_parts) < 2:
                 self._logger.debug("Tablet navigation skipped: unsupported media URI %s", uri)
                 return
